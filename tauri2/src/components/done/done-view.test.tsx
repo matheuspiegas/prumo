@@ -27,6 +27,7 @@ const task = (id: number, title: string, due: string | null = null): Task => ({
   done: true,
   source: "manual",
   status: "active",
+  kanbanStatus: "done",
   priority: 0,
   dueTime: null,
   recurrence: null,

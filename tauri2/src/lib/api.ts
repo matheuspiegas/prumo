@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { format, isValid, parse } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
+export type KanbanStatus = "todo" | "in_progress" | "review" | "done";
+
 export type Task = {
   id: number;
   title: string;
@@ -10,6 +12,7 @@ export type Task = {
   done: boolean;
   source: string;
   status: string;
+  kanbanStatus: KanbanStatus;
   /** 0 nenhuma, 1 baixa, 2 média, 3 alta */
   priority: number;
   /** "HH:MM" */
@@ -113,6 +116,11 @@ export const api = {
   week: (from: string, days: number) => invoke<WeekData>("list_week", { from, days }),
   /** `date` null = sem data; `index` = posição entre as pendentes da coluna destino (sem a própria tarefa). */
   moveTask: (id: number, date: string | null, index: number) => invoke<void>("move_task", { id, date, index }),
+  listKanban: () => invoke<Task[]>("list_kanban"),
+  moveKanban: (id: number, kanbanStatus: KanbanStatus, index: number) =>
+    invoke<void>("move_kanban", { id, kanbanStatus, index }),
+  addKanbanTask: (title: string, notes: string, date: string | null, kanbanStatus: KanbanStatus) =>
+    invoke<number>("add_kanban_task", { title, notes, date, kanbanStatus }),
   add: (title: string, notes: string, date: string | null) =>
     invoke<number>("add_task", { title, notes, date }),
   update: (id: number, title: string, notes: string, date: string | null) =>
