@@ -34,6 +34,7 @@ struct TaskDto {
     recurrence: Option<String>,
     parent_id: Option<i64>,
     deleted_at: Option<String>,
+    kanban_status: String,
     /// Progresso do checklist (preenchido em `list_tasks`).
     subtasks_done: i64,
     subtasks_total: i64,
@@ -85,6 +86,7 @@ impl From<Task> for TaskDto {
             recurrence: t.recurrence,
             parent_id: t.parent_id,
             deleted_at: t.deleted_at,
+            kanban_status: t.kanban_status,
             subtasks_done: 0,
             subtasks_total: 0,
             tags: Vec::new(),
@@ -216,6 +218,40 @@ fn move_task(app: AppHandle, db: State<AppDb>, id: i64, date: Option<String>, in
     lock(&db)?.move_task(id, date.as_deref(), index).map_err(err)?;
     let _ = app.emit("tasks-changed", ());
     Ok(())
+}
+
+/// Lista todas as tarefas ativas (com ou sem data) para o quadro Kanban.
+#[tauri::command]
+fn list_kanban(db: State<AppDb>) -> Result<Vec<TaskDto>, String> {
+    let db = lock(&db)?;
+    let tasks = db.list_kanban().map_err(err)?;
+    with_tags(&db, tasks)
+}
+
+/// Move a tarefa para `kanban_status` (`todo`, `in_progress`, `review`, `done`) na posição `index`.
+#[tauri::command]
+fn move_kanban(app: AppHandle, db: State<AppDb>, id: i64, kanban_status: String, index: i64) -> Result<(), String> {
+    lock(&db)?.move_kanban(id, &kanban_status, index).map_err(err)?;
+    let _ = app.emit("tasks-changed", ());
+    Ok(())
+}
+
+/// Cria uma tarefa diretamente em uma coluna do Kanban.
+#[tauri::command]
+fn add_kanban_task(
+    app: AppHandle,
+    db: State<AppDb>,
+    title: String,
+    notes: String,
+    date: Option<String>,
+    kanban_status: String,
+) -> Result<i64, String> {
+    let date = date.filter(|d| !d.is_empty());
+    let id = lock(&db)?
+        .add_kanban_task(&title, &notes, date.as_deref(), &kanban_status)
+        .map_err(err)?;
+    let _ = app.emit("tasks-changed", ());
+    Ok(id)
 }
 
 #[tauri::command]
@@ -542,6 +578,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             list_tasks,
             list_week,
+            list_kanban,
+            move_kanban,
+            add_kanban_task,
             list_completed,
             count_completed,
             move_task,

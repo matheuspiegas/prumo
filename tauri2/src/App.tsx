@@ -14,6 +14,7 @@ import { useUndo } from "@/hooks/use-undo";
 import { SettingsView } from "@/components/settings";
 import { TaskRow } from "@/components/task-row";
 import { WeekView } from "@/components/week/week-view";
+import { KanbanView } from "@/components/kanban/kanban-view";
 import { DoneView } from "@/components/done/done-view";
 import { BoardsView } from "@/components/boards/boards-view";
 import { SearchBox } from "@/components/search-box";
@@ -71,7 +72,7 @@ export default function App() {
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [tagList, setTagList] = useState<TagCount[]>([]);
   const activeTagRef = useRef<string | null>(null);
-  const [view, setView] = useState<"tasks" | "settings" | "trash" | "week" | "boards">("tasks");
+  const [view, setView] = useState<"tasks" | "settings" | "trash" | "week" | "kanban" | "boards">("tasks");
   // Incrementa a cada refresh: a visão Semana recarrega junto (tasks-changed, foco, diálogo salvo).
   const [weekTick, setWeekTick] = useState(0);
   const [query, setQuery] = useState("");
@@ -411,10 +412,12 @@ export default function App() {
             setActiveTag(name);
             setFilter(2);
           }
-          setView((v) => (v === "week" ? "week" : "tasks")); // na Semana, a tag só filtra os cartões
+          setView((v) => (v === "week" || v === "kanban" ? v : "tasks")); // na Semana e no Kanban, a tag só filtra os cartões
         }}
         weekActive={view === "week"}
         onWeek={() => setView("week")}
+        kanbanActive={view === "kanban"}
+        onKanban={() => setView("kanban")}
         boardsActive={view === "boards"}
         onBoards={() => setView("boards")}
         onFilter={(f) => {
@@ -446,6 +449,16 @@ export default function App() {
           <BoardsView />
         ) : view === "week" ? (
           <WeekView
+            today={today}
+            tomorrow={tomorrow}
+            refreshKey={weekTick}
+            activeTag={activeTag}
+            onClearTag={() => setActiveTag(null)}
+            onOpenTask={(t) => setDialog({ open: true, task: t })}
+            pushUndo={undo.push}
+          />
+        ) : view === "kanban" ? (
+          <KanbanView
             today={today}
             tomorrow={tomorrow}
             refreshKey={weekTick}

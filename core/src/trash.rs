@@ -50,7 +50,7 @@ impl Db {
                     OR NOT EXISTS (SELECT 1 FROM tasks p WHERE p.id = t.parent_id AND p.deleted_at = t.deleted_at))
              ORDER BY deleted_at DESC, id DESC"
         ))?;
-        let rows = st.query_map([], |r| Ok((row_to_task(r)?, r.get::<_, i64>(12)?)))?;
+        let rows = st.query_map([], |r| Ok((row_to_task(r)?, r.get::<_, i64>(13)?)))?;
         rows.map(|r| {
             let (task, days_ago) = r?;
             Ok(TrashItem { task, days_ago, days_left: (TRASH_DAYS - days_ago).max(0) })

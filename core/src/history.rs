@@ -25,7 +25,7 @@ impl Db {
                AND (?2 IS NULL OR date({DONE_AT}, 'localtime') <= ?2)
              ORDER BY {DONE_AT} DESC, id DESC"
         ))?;
-        st.query_map(params![from, to], |r| Ok(CompletedTask { task: row_to_task(r)?, completed_at: r.get(12)? }))?
+        st.query_map(params![from, to], |r| Ok(CompletedTask { task: row_to_task(r)?, completed_at: r.get(13)? }))?
             .collect()
     }
 

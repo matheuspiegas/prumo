@@ -7,6 +7,7 @@ pub mod boards; // quadros brancos (Excalidraw)
 mod history; // concluídas por período (completed_at)
 pub use history::CompletedTask;
 pub use boards::Board;
+pub mod kanban; // quadro kanban (todo, in_progress, review, done)
 mod overdue; // atrasadas, reagendar e prioridade
 mod planner; // visão Semana (week, move_task)
 pub use planner::WeekRaw;
@@ -41,6 +42,8 @@ pub struct Task {
     pub parent_id: Option<i64>,
     /// Se preenchido (timestamp UTC do SQLite), a tarefa está na lixeira.
     pub deleted_at: Option<String>,
+    /// Estado no Kanban: `todo`, `in_progress`, `review` ou `done`.
+    pub kanban_status: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,7 +84,7 @@ CREATE TABLE IF NOT EXISTS attachments (
 ";
 
 /// Versão atual do schema (`PRAGMA user_version`).
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 
 /// Filtro das listagens "normais": fora da lixeira e sem subtarefas.
 pub(crate) const LIVE: &str = "deleted_at IS NULL AND parent_id IS NULL";
@@ -100,12 +103,13 @@ pub(crate) fn row_to_task(r: &rusqlite::Row) -> Result<Task> {
         recurrence: r.get(9)?,
         parent_id: r.get(10)?,
         deleted_at: r.get(11)?,
+        kanban_status: r.get(12)?,
     })
 }
 
 /// Lidas por posição em `row_to_task`: mantenha as duas em sincronia.
 pub(crate) const TASK_COLS: &str =
-    "id, title, notes, due_date, done, source, status, priority, due_time, recurrence, parent_id, deleted_at";
+    "id, title, notes, due_date, done, source, status, priority, due_time, recurrence, parent_id, deleted_at, kanban_status";
 
 impl Db {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
@@ -227,6 +231,15 @@ impl Db {
                  CREATE INDEX IF NOT EXISTS idx_tasks_completed ON tasks(completed_at);",
             )?;
         }
+        if version < 5 {
+            if !self.has_column("tasks", "kanban_status")? {
+                tx.execute_batch("ALTER TABLE tasks ADD COLUMN kanban_status TEXT NOT NULL DEFAULT 'todo'")?;
+            }
+            tx.execute_batch(
+                "UPDATE tasks SET kanban_status = 'done' WHERE done = 1;
+                 CREATE INDEX IF NOT EXISTS idx_tasks_kanban ON tasks(kanban_status);",
+            )?;
+        }
         // PRAGMA user_version não aceita parâmetros; o valor é uma constante nossa.
         tx.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;
         tx.commit()
@@ -312,10 +325,14 @@ impl Db {
         let was_done = self.conn.query_row("SELECT done FROM tasks WHERE id = ?1", [id], |r| r.get::<_, i64>(0))? != 0;
         self.conn.execute(
             // completed_at: grava ao concluir (sem sobrescrever se já estava concluída) e limpa ao reabrir.
+            // kanban_status: mantém sincronizado com `done` (concluída vai para 'done'; reaberta volta para 'todo' se estava em 'done').
             "UPDATE tasks SET done = ?2, updated_at = datetime('now'),
              completed_at = CASE WHEN ?2 = 0 THEN NULL
                                  WHEN done = 1 AND completed_at IS NOT NULL THEN completed_at
-                                 ELSE datetime('now') END
+                                 ELSE datetime('now') END,
+             kanban_status = CASE WHEN ?2 = 1 THEN 'done'
+                                  WHEN kanban_status = 'done' THEN 'todo'
+                                  ELSE kanban_status END
              WHERE id = ?1",
             params![id, done as i64],
         )?;
