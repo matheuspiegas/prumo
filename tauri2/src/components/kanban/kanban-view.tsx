@@ -23,7 +23,7 @@ import { Collapse } from "@/components/animated-title";
 import { api, type KanbanStatus, type Task } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KANBAN_COLUMNS, KanbanColumn } from "./kanban-column";
-import { KanbanLiftedCard } from "./kanban-card";
+import { BoardPresence, KanbanLiftedCard } from "./kanban-card";
 
 const SHIFT_MS = 150; // janela após soltar em que o clique sintético é ignorado
 
@@ -399,7 +399,8 @@ export function KanbanView({
         onDragEnd={onDragEnd}
         onDragCancel={onDragCancel}
       >
-        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-4">
+        <BoardPresence.Provider value={presence}>
+        <div data-dragging={activeId !== null} className="group/board flex min-h-0 flex-1 gap-3 overflow-x-auto pb-4">
           {KANBAN_COLUMNS.map((col, i) => (
             <KanbanColumn
               key={col.id}
@@ -409,7 +410,6 @@ export function KanbanView({
               today={today}
               tomorrow={tomorrow}
               dragging={activeId !== null}
-              presence={presence}
               target={activeCol === col.id}
               canOpen={canOpen}
               onOpen={onOpenTask}
@@ -418,6 +418,7 @@ export function KanbanView({
             />
           ))}
         </div>
+        </BoardPresence.Provider>
 
         <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}>
           {activeTask ? <KanbanLiftedCard task={activeTask} today={today} tomorrow={tomorrow} /> : null}

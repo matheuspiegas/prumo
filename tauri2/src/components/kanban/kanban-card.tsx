@@ -1,4 +1,11 @@
-import { forwardRef, memo, useMemo, type ReactNode } from "react";
+import {
+  createContext,
+  forwardRef,
+  memo,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { useIsPresent } from "motion/react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -29,7 +36,10 @@ export const KanbanCardBody = forwardRef<
     draggingBoard?: boolean;
     onToggle?: (done: boolean) => void;
   } & Omit<React.HTMLAttributes<HTMLDivElement>, "onToggle">
->(function KanbanCardBody({ task, today, tomorrow, ghost, draggingBoard, onToggle, className, ...rest }, ref) {
+>(function KanbanCardBody(
+  { task, today, tomorrow, ghost, draggingBoard, onToggle, className, ...rest },
+  ref,
+) {
   const label = dueLabel(task.due, today, tomorrow);
   const overdue = !!task.due && !task.done && task.due < today;
   const isToday = !!task.due && !task.done && task.due === today;
@@ -48,7 +58,7 @@ export const KanbanCardBody = forwardRef<
       className={cn(
         "flex cursor-pointer select-none flex-col gap-1.5 rounded-lg border bg-card p-2.5 text-sm shadow-xs",
         !draggingBoard &&
-          "transition-[background-color,opacity,box-shadow,border-color] duration-150 hover:border-border/80 hover:bg-accent/50",
+          "transition-[background-color,opacity,box-shadow,border-color] duration-150 hover:border-border/80 hover:bg-accent/50 group-data-[dragging=true]/board:transition-none group-data-[dragging=true]/board:hover:border-border group-data-[dragging=true]/board:hover:bg-card",
         task.done && "opacity-60",
         ghost && "pointer-events-none opacity-30",
         className,
@@ -56,7 +66,12 @@ export const KanbanCardBody = forwardRef<
     >
       <div className="flex items-start gap-2">
         {/* O checkbox não inicia o arrasto nem abre a tarefa. */}
-        <span className="flex pt-0.5" onPointerDown={stop} onKeyDown={stop} onClick={stop}>
+        <span
+          className="flex pt-0.5"
+          onPointerDown={stop}
+          onKeyDown={stop}
+          onClick={stop}
+        >
           <Checkbox
             checked={task.done}
             onCheckedChange={(c) => onToggle?.(c === true)}
@@ -90,11 +105,17 @@ export const KanbanCardBody = forwardRef<
           {task.dueTime && <span className="tabular-nums">{task.dueTime}</span>}
           <PriorityDot priority={task.priority} />
           {task.recurrence && (
-            <Repeat className="size-3.5 shrink-0" aria-label={recurrenceLabel(task.recurrence)}>
+            <Repeat
+              className="size-3.5 shrink-0"
+              aria-label={recurrenceLabel(task.recurrence)}
+            >
               <title>{recurrenceLabel(task.recurrence)}</title>
             </Repeat>
           )}
-          <SubtaskProgress done={task.subtasksDone} total={task.subtasksTotal} />
+          <SubtaskProgress
+            done={task.subtasksDone}
+            total={task.subtasksTotal}
+          />
           {task.tags.slice(0, 2).map((t) => (
             <TagChip key={t} name={t} />
           ))}
@@ -106,8 +127,17 @@ export const KanbanCardBody = forwardRef<
 });
 
 const popInitial = { opacity: 0, height: 0, overflow: "hidden" as const };
-const popAnimate = { opacity: 1, height: "auto" as const, transitionEnd: { overflow: "visible" as const } };
-const popExit = { opacity: 0, height: 0, overflow: "hidden" as const, transition: { duration: 0.18, ease: easeOut } };
+const popAnimate = {
+  opacity: 1,
+  height: "auto" as const,
+  transitionEnd: { overflow: "visible" as const },
+};
+const popExit = {
+  opacity: 0,
+  height: 0,
+  overflow: "hidden" as const,
+  transition: { duration: 0.18, ease: easeOut },
+};
 const popTransition = { duration: DUR_BASE, ease: easeOut };
 
 /**
@@ -115,7 +145,14 @@ const popTransition = { duration: DUR_BASE, ease: easeOut };
  * com o transform do dnd-kit. Sempre mantém o mesmo `<motion.div>` montado para que trocar
  * `presence` nunca desmonte os cartões existentes nem cause piscada ao soltar.
  */
-function Pop({ presence, children }: { presence: boolean; children: ReactNode }) {
+/**
+ * `presence` vem por contexto (e não por props) para que ligar/desligar a animação não
+ * re-renderize todos os cartões: só o `motion.div` do Pop, com `children` estável.
+ */
+export const BoardPresence = createContext(true);
+
+function Pop({ children }: { children: ReactNode }) {
+  const presence = useContext(BoardPresence);
   return (
     <motion.div
       initial={presence ? popInitial : false}
@@ -128,16 +165,18 @@ function Pop({ presence, children }: { presence: boolean; children: ReactNode })
   );
 }
 
-const ring = "group-focus-visible/card:ring-2 group-focus-visible/card:ring-ring/60";
-const SORT_TRANSITION = { duration: 150, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+const ring =
+  "group-focus-visible/card:ring-2 group-focus-visible/card:ring-ring/60";
+const SORT_TRANSITION = {
+  duration: 150,
+  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+};
 
 type CardProps = {
   task: Task;
   colId: KanbanStatus;
   today: string;
   tomorrow: string;
-  presence: boolean;
-  draggingBoard: boolean;
   canOpen: () => boolean;
   onOpen: (t: Task) => void;
   onToggle: (t: Task, done: boolean) => void;
@@ -152,21 +191,18 @@ const CardInner = memo(function CardInner({
   task,
   today,
   tomorrow,
-  presence,
-  draggingBoard,
   ghost,
   canOpen,
   onOpen,
   onToggle,
 }: Omit<CardProps, "colId"> & { ghost: boolean }) {
   return (
-    <Pop presence={presence}>
+    <Pop>
       <KanbanCardBody
         task={task}
         today={today}
         tomorrow={tomorrow}
         ghost={ghost}
-        draggingBoard={draggingBoard}
         onToggle={(done) => onToggle(task, done)}
         onClick={() => canOpen() && onOpen(task)}
         className={ring}
@@ -180,8 +216,6 @@ export const KanbanCard = memo(function KanbanCard({
   colId,
   today,
   tomorrow,
-  presence,
-  draggingBoard,
   canOpen,
   onOpen,
   onToggle,
@@ -190,9 +224,18 @@ export const KanbanCard = memo(function KanbanCard({
   // enquanto o mesmo id já existe na coluna destino: id duplicado + espaço fantasma no layout.
   // Registra-o com id próprio e o esconde, para o layout e as colisões não oscilarem.
   const present = useIsPresent();
+  const presence = useContext(BoardPresence);
   const leaving = !present && !presence;
   const data = useMemo(() => ({ colId }), [colId]);
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+    isSorting,
+  } = useSortable({
     id: leaving ? `saindo:${task.id}` : task.id,
     data,
     disabled: leaving,
@@ -202,7 +245,7 @@ export const KanbanCard = memo(function KanbanCard({
   // `will-change` só nos cartões que de fato se movem: promover todos a camadas de GPU
   // encarece a rasterização/memória no WebView2 sem ganho. CSS.Translate evita scaleX/scaleY.
   const moving = !!transform && (transform.x !== 0 || transform.y !== 0);
-  const style = draggingBoard
+  const style = isSorting
     ? {
         transform: CSS.Translate.toString(transform) ?? undefined,
         transition,
@@ -233,8 +276,6 @@ export const KanbanCard = memo(function KanbanCard({
         task={task}
         today={today}
         tomorrow={tomorrow}
-        presence={presence}
-        draggingBoard={draggingBoard}
         ghost={isDragging}
         canOpen={canOpen}
         onOpen={onOpen}
@@ -245,7 +286,15 @@ export const KanbanCard = memo(function KanbanCard({
 });
 
 /** Cartão "levantado" no DragOverlay: anima só transform (scale/rotate) na GPU; sombra é estática. */
-export function KanbanLiftedCard({ task, today, tomorrow }: { task: Task; today: string; tomorrow: string }) {
+export function KanbanLiftedCard({
+  task,
+  today,
+  tomorrow,
+}: {
+  task: Task;
+  today: string;
+  tomorrow: string;
+}) {
   return (
     <motion.div
       initial={{ scale: 1, rotate: 0 }}
@@ -253,7 +302,13 @@ export function KanbanLiftedCard({ task, today, tomorrow }: { task: Task; today:
       transition={{ type: "spring", stiffness: 520, damping: 32 }}
       className="rounded-lg shadow-xl will-change-transform"
     >
-      <KanbanCardBody task={task} today={today} tomorrow={tomorrow} draggingBoard className="cursor-grabbing" />
+      <KanbanCardBody
+        task={task}
+        today={today}
+        tomorrow={tomorrow}
+        draggingBoard
+        className="cursor-grabbing"
+      />
     </motion.div>
   );
 }

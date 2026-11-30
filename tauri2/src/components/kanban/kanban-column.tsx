@@ -1,6 +1,9 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { AnimatePresence, motion } from "motion/react";
 import { Plus } from "lucide-react";
 import { AnimatedCount } from "@/components/animated-count";
@@ -51,7 +54,6 @@ export type KanbanColumnProps = {
   today: string;
   tomorrow: string;
   dragging: boolean;
-  presence: boolean;
   target: boolean;
   canOpen: () => boolean;
   onOpen: (t: Task) => void;
@@ -66,7 +68,6 @@ export const KanbanColumn = memo(function KanbanColumn({
   today,
   tomorrow,
   dragging,
-  presence,
   target,
   canOpen,
   onOpen,
@@ -97,7 +98,10 @@ export const KanbanColumn = memo(function KanbanColumn({
     >
       <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", col.dotClass)} />
+          <span
+            aria-hidden
+            className={cn("size-2 shrink-0 rounded-full", col.dotClass)}
+          />
           <h2 className="truncate text-sm font-semibold">{col.title}</h2>
           <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
             <AnimatedCount value={tasks.length} />
@@ -121,8 +125,6 @@ export const KanbanColumn = memo(function KanbanColumn({
           tasks={tasks}
           today={today}
           tomorrow={tomorrow}
-          dragging={dragging}
-          presence={presence}
           canOpen={canOpen}
           onOpen={onOpen}
           onToggle={onToggle}
@@ -143,7 +145,11 @@ export const KanbanColumn = memo(function KanbanColumn({
         </AnimatePresence>
       </div>
 
-      <AddInline open={adding} onClose={() => setAdding(false)} onAdd={(title) => onAdd(title, col.id)} />
+      <AddInline
+        open={adding}
+        onClose={() => setAdding(false)}
+        onAdd={(title) => onAdd(title, col.id)}
+      />
     </motion.section>
   );
 });
@@ -157,8 +163,6 @@ const CardList = memo(function CardList({
   tasks,
   today,
   tomorrow,
-  dragging,
-  presence,
   canOpen,
   onOpen,
   onToggle,
@@ -167,15 +171,17 @@ const CardList = memo(function CardList({
   tasks: Task[];
   today: string;
   tomorrow: string;
-  dragging: boolean;
-  presence: boolean;
   canOpen: () => boolean;
   onOpen: (t: Task) => void;
   onToggle: (t: Task, done: boolean) => void;
 }) {
   const itemIds = useMemo(() => tasks.map((t) => t.id), [tasks]);
   return (
-    <SortableContext id={colId} items={itemIds} strategy={verticalListSortingStrategy}>
+    <SortableContext
+      id={colId}
+      items={itemIds}
+      strategy={verticalListSortingStrategy}
+    >
       <AnimatePresence initial={false}>
         {tasks.map((t) => (
           <KanbanCard
@@ -184,8 +190,6 @@ const CardList = memo(function CardList({
             colId={colId}
             today={today}
             tomorrow={tomorrow}
-            presence={presence}
-            draggingBoard={dragging}
             canOpen={canOpen}
             onOpen={onOpen}
             onToggle={onToggle}
